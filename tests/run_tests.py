@@ -374,6 +374,36 @@ class TestPatchApply(unittest.TestCase):
         pto = patch.fromfile('non-empty-patch-for-empty-file.diff')
         self.assertFalse(pto.apply())
 
+    def test_apply_returns_false_on_last_context_line_mismatch(self):
+        with open('file.txt', 'wb') as f:
+            f.write(b'a\nb\nc\n')
+        pto = patch.fromstring(
+            b'--- file.txt\n'
+            b'+++ file.txt\n'
+            b'@@ -1,3 +1,4 @@\n'
+            b' a\n'
+            b' b\n'
+            b'+b1\n'
+            b' d\n'
+        )
+        self.assertFalse(pto.apply())
+        with open('file.txt', 'rb') as f:
+            self.assertEqual(f.read(), b'a\nb\nc\n')
+
+    def test_apply_returns_false_on_single_line_hunk_mismatch(self):
+        with open('single.txt', 'wb') as f:
+            f.write(b'a\n')
+        pto = patch.fromstring(
+            b'--- single.txt\n'
+            b'+++ single.txt\n'
+            b'@@ -1,1 +1,2 @@\n'
+            b' x\n'
+            b'+y\n'
+        )
+        self.assertFalse(pto.apply())
+        with open('single.txt', 'rb') as f:
+            self.assertEqual(f.read(), b'a\n')
+
     def test_apply_returns_true_on_success(self):
         self.tmpcopy(['03trail_fname.patch',
                       '03trail_fname.from'])
