@@ -380,6 +380,68 @@ class TestPatchApply(unittest.TestCase):
         pto = patch.fromfile('03trail_fname.patch')
         self.assertTrue(pto.apply())
 
+    def test_apply_preserves_no_newline_at_eof(self):
+        with open('test.php', 'wb') as f:
+            f.write(b'<?php\n\necho "old";\n\n?>')
+        pto = patch.fromstring(
+            b'--- test.php\n'
+            b'+++ test.php\n'
+            b'@@ -1,5 +1,5 @@\n'
+            b' <?php\n'
+            b' \n'
+            b'-echo "old";\n'
+            b'+echo "new";\n'
+            b' \n'
+            b' ?>\n'
+            b'\\ No newline at end of file\n'
+        )
+        self.assertNotEqual(pto, False)
+        self.assertEqual(pto.warnings, 0)
+        self.assertTrue(pto.apply())
+        with open('test.php', 'rb') as f:
+            self.assertEqual(f.read(), b'<?php\n\necho "new";\n\n?>')
+        self.assertTrue(pto.can_patch(b'test.php'))
+        self.assertTrue(pto.revert())
+        with open('test.php', 'rb') as f:
+            self.assertEqual(f.read(), b'<?php\n\necho "old";\n\n?>')
+
+    def test_apply_and_revert_add_remove_eof_newline(self):
+        with open('eof.txt', 'wb') as f:
+            f.write(b'a\nb\n')
+        remove_nl = patch.fromstring(
+            b'--- eof.txt\n'
+            b'+++ eof.txt\n'
+            b'@@ -1,2 +1,2 @@\n'
+            b' a\n'
+            b'-b\n'
+            b'+b\n'
+            b'\\ No newline at end of file\n'
+        )
+        self.assertTrue(remove_nl.apply())
+        with open('eof.txt', 'rb') as f:
+            self.assertEqual(f.read(), b'a\nb')
+        self.assertTrue(remove_nl.revert())
+        with open('eof.txt', 'rb') as f:
+            self.assertEqual(f.read(), b'a\nb\n')
+
+        with open('eof2.txt', 'wb') as f:
+            f.write(b'a\nb')
+        add_nl = patch.fromstring(
+            b'--- eof2.txt\n'
+            b'+++ eof2.txt\n'
+            b'@@ -1,2 +1,2 @@\n'
+            b' a\n'
+            b'-b\n'
+            b'\\ No newline at end of file\n'
+            b'+b\n'
+        )
+        self.assertTrue(add_nl.apply())
+        with open('eof2.txt', 'rb') as f:
+            self.assertEqual(f.read(), b'a\nb\n')
+        self.assertTrue(add_nl.revert())
+        with open('eof2.txt', 'rb') as f:
+            self.assertEqual(f.read(), b'a\nb')
+
     def test_revert(self):
         def get_file_content(filename):
             with open(filename, 'rb') as f:
