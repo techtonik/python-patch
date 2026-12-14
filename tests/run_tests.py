@@ -410,6 +410,28 @@ class TestPatchApply(unittest.TestCase):
           p.target = b'nasty/prefix/' + p.target
         self.assertTrue(pto.apply(strip=2, root=treeroot))
 
+    def test_apply_restores_cwd_on_exception(self):
+        subdir = join(self.tmpdir, 'sub')
+        os.mkdir(subdir)
+        with open(join(subdir, 'a.txt'), 'wb') as f:
+            f.write(b'hello\n')
+        pto = patch.fromstring(
+            b'--- a.txt\n'
+            b'+++ a.txt\n'
+            b'@@ -1,1 +1,1 @@\n'
+            b'-hello\n'
+            b'+world\n'
+        )
+        before_cwd = getcwdu()
+        with self.assertRaises(TypeError):
+            pto.apply(strip=object(), root=subdir)
+        self.assertEqual(getcwdu(), before_cwd)
+
+        pto.items[0].hunks = []
+        with self.assertRaises(IndexError):
+            pto.apply(root=subdir)
+        self.assertEqual(getcwdu(), before_cwd)
+
 
 class TestHelpers(unittest.TestCase):
     # unittest setting
