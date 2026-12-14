@@ -358,6 +358,10 @@ class PatchSet(object):
             hunkhead = True
         elif fe.line.startswith(b"--- "):
             filenames = True
+        elif fe.line.startswith(b"\\"):
+            p.hunks[-1].text.append(fe.line)
+            hunkparsed = True
+            continue
         else:
             headscan = True
       # -- ------------------------------------
@@ -1016,7 +1020,7 @@ class PatchSet(object):
           line = fp.readline()
           lineno += 1
         for hline in h.text:
-          if hline.startswith(b"-"):
+          if hline.startswith(b"-") or hline.startswith(b"\\"):
             continue
           if not len(line):
             debug("check failed - premature eof on hunk: %d" % (hno+1))
@@ -1074,9 +1078,10 @@ class PatchSet(object):
         yield get_line()
         srclineno += 1
 
-      for hline in h.text:
-        # todo: check \ No newline at the end of file
-        if hline.startswith(b"-") or hline.startswith(b"\\"):
+      for idx, hline in enumerate(h.text):
+        if hline.startswith(b"\\"):
+          continue
+        if hline.startswith(b"-"):
           get_line()
           srclineno += 1
           continue
@@ -1085,8 +1090,10 @@ class PatchSet(object):
             get_line()
             srclineno += 1
           line2write = hline[1:]
+          if idx + 1 < len(h.text) and h.text[idx + 1].startswith(b"\\"):
+            yield line2write.rstrip(b"\r\n")
           # detect if line ends are consistent in source file
-          if sum([bool(lineends[x]) for x in lineends]) == 1:
+          elif sum([bool(lineends[x]) for x in lineends]) == 1:
             newline = [x for x in lineends if lineends[x] != 0][0]
             yield line2write.rstrip(b"\r\n")+newline
           else: # newlines are mixed
