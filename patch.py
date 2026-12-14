@@ -826,10 +826,18 @@ class PatchSet(object):
         from file paths. `root` parameter specifies working dir.
         return True on success
     """
+    prevdir = None
     if root:
       prevdir = os.getcwd()
       os.chdir(root)
 
+    try:
+      return self._apply(strip)
+    finally:
+      if prevdir is not None:
+        os.chdir(prevdir)
+
+  def _apply(self, strip=0):
     total = len(self.items)
     errors = 0
     if strip:
@@ -953,9 +961,6 @@ class PatchSet(object):
             warning("invalid version is saved to %s" % filename+".invalid")
             # todo: proper rejects
             shutil.move(backupname, filename)
-
-    if root:
-      os.chdir(prevdir)
 
     # todo: check for premature eof
     return (errors == 0)
